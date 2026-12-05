@@ -254,7 +254,7 @@ def update_evidence(
 ):
     evidence = _get_or_404(db, evidence_id)
     before = evidence_summary(evidence)
-    changes = payload.model_dump(exclude_unset=True)
+    changes = payload.dict(exclude_unset=True)
     for field, value in changes.items():
         setattr(evidence, field, value)
     audit(db, "update", "evidence", evidence.proof_id, before=before, after=changes, ip_address=client_ip(request))
@@ -320,7 +320,7 @@ def add_link(
         record_id=payload.record_id, role=payload.role, created_by="local-user",
     )
     db.add(link)
-    audit(db, "link", "evidence", evidence_id, after=payload.model_dump(), ip_address=client_ip(request))
+    audit(db, "link", "evidence", evidence_id, after=payload.dict(), ip_address=client_ip(request))
     db.commit()
     return {"status": "created", "link_id": link.id}
 

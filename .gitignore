@@ -24,6 +24,15 @@ exports/
 backups/
 .env
 *.log
+*.jks
+*.keystore
+android/keystore.properties
+android/local.properties
+android/.gradle/
+android/.kotlin/
+android/app/build/
+android/app/src/main/python/app/
+android/app/src/main/assets/frontend/
 
 # Bundled binaries and OCR models (Windows-only payload)
 tools/

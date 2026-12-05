@@ -28,6 +28,18 @@ _LANG_MAP = {
     "mixed": "eng+ben+chi_sim",
 }
 
+_ANDROID_OCR = os.environ.get("BPI_ANDROID_OCR") == "1"
+_bridge = None
+
+
+def _android_bridge():
+    global _bridge
+    if _bridge is None:
+        from java import jclass
+
+        _bridge = jclass("com.bpi.app.TesseractBridge")
+    return _bridge
+
 
 def _tesseract_paths() -> tuple[str, Optional[str]]:
     command = str(Path(settings.resolved_tesseract_cmd).resolve()) if os.path.sep in settings.resolved_tesseract_cmd else settings.resolved_tesseract_cmd
@@ -40,6 +52,11 @@ class TesseractEngine:
     name = "tesseract"
 
     def is_available(self) -> bool:
+        if _ANDROID_OCR:
+            try:
+                return bool(_android_bridge().isAvailable())
+            except Exception:
+                return False
         command, _ = _tesseract_paths()
         try:
             proc = subprocess.run(
@@ -53,6 +70,11 @@ class TesseractEngine:
 
     @property
     def version(self) -> str:
+        if _ANDROID_OCR:
+            try:
+                return str(_android_bridge().version())
+            except Exception:
+                return "unknown"
         command, _ = _tesseract_paths()
         try:
             proc = subprocess.run(
@@ -66,6 +88,11 @@ class TesseractEngine:
 
     @lru_cache(maxsize=1)
     def list_languages(self) -> list[str]:
+        if _ANDROID_OCR:
+            try:
+                return [item for item in str(_android_bridge().languages()).split(",") if item]
+            except Exception:
+                return []
         command, _ = _tesseract_paths()
         try:
             proc = subprocess.run(
@@ -78,6 +105,8 @@ class TesseractEngine:
 
     def detect_script(self, image_path: str) -> Optional[str]:
         """Best-effort script detection via Tesseract OSD (may return None)."""
+        if _ANDROID_OCR:
+            return None
         command, prefix = _tesseract_paths()
         if not self.is_available():
             return None
@@ -105,6 +134,16 @@ class TesseractEngine:
         command, prefix = _tesseract_paths()
         tesseract_lang = _LANG_MAP.get(language, "eng")
         psm_value = str(psm or settings.tesseract_psm)
+        if _ANDROID_OCR:
+            try:
+                tsv_text = _android_bridge().recognizeTsv(
+                    str(Path(image_path).resolve()), tesseract_lang, int(psm_value)
+                )
+            except Exception as exc:
+                return OCROutput(engine=self.name, engine_version=self.version, languages=tesseract_lang,
+                                 status="failed", error=str(exc),
+                                 processing_ms=int((time.perf_counter() - started) * 1000))
+            return self._from_tsv(str(tsv_text or ""), tesseract_lang, psm_value, started)
         env = os.environ.copy()
         if prefix:
             env["TESSDATA_PREFIX"] = prefix
@@ -137,8 +176,11 @@ class TesseractEngine:
                              status="failed", error=(proc.stderr or "tesseract failed")[:1000],
                              processing_ms=int((time.perf_counter() - started) * 1000))
 
+        return self._from_tsv(proc.stdout, tesseract_lang, psm_value, started)
+
+    def _from_tsv(self, tsv_text: str, tesseract_lang: str, psm_value: str, started: float) -> OCROutput:
         lines: dict[tuple[int, int, int, int], list[dict]] = {}
-        for raw_line in proc.stdout.splitlines():
+        for raw_line in tsv_text.splitlines():
             parts = raw_line.split("\t")
             if len(parts) < 12 or parts[0] != "5":
                 continue

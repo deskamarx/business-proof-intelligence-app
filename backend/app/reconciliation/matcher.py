@@ -11,7 +11,18 @@ import re
 from datetime import datetime
 from typing import Iterable, Optional
 
-from rapidfuzz import fuzz
+from difflib import SequenceMatcher
+
+
+def _token_set_ratio(a: str | None, b: str | None) -> float:
+    """Pure-Python replacement for rapidfuzz's token_set_ratio (0-100)."""
+    if not a or not b:
+        return 0.0
+    left = " ".join(sorted(set(re.findall(r"\w+", a.lower()))))
+    right = " ".join(sorted(set(re.findall(r"\w+", b.lower()))))
+    if not left or not right:
+        return 0.0
+    return SequenceMatcher(None, left, right).ratio() * 100.0
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -100,7 +111,7 @@ def score_payment_against_invoice(txn: Transaction, invoice, party_name: str | N
             criteria.append({"criterion": "date_within_7_days", "weight": 5, "detail": f"{delta} days"})
     if party_name:
         candidates = [txn.sender, txn.receiver]
-        best = max((fuzz.token_set_ratio(party_name, candidate) for candidate in candidates if candidate), default=0)
+        best = max((_token_set_ratio(party_name, candidate) for candidate in candidates if candidate), default=0)
         if best >= 90:
             score += 15
             criteria.append({"criterion": "party_name_similar", "weight": 15, "detail": f"{best:.0f}"})
@@ -298,7 +309,7 @@ def match_conversations(session: Session) -> int:
             participants = []
         for participant in participants:
             for customer in customers:
-                score = fuzz.token_set_ratio(participant, customer.name)
+                score = _token_set_ratio(participant, customer.name)
                 if score >= 88 and not _existing_match(session, "conversation", conversation.id, "customer", customer.id):
                     session.add(
                         ReconciliationMatch(
@@ -318,7 +329,7 @@ def match_conversations(session: Session) -> int:
                     session.flush()
                     created += 1
             for supplier in suppliers:
-                score = fuzz.token_set_ratio(participant, supplier.name)
+                score = _token_set_ratio(participant, supplier.name)
                 if score >= 88 and not _existing_match(session, "conversation", conversation.id, "supplier", supplier.id):
                     session.add(
                         ReconciliationMatch(

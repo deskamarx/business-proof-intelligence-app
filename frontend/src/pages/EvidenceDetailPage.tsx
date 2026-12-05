@@ -8,7 +8,7 @@ import { PageHeader } from "../components/Layout";
 import RecordDrawer from "../components/RecordDrawer";
 import {
   Badge, Button, Card, DefinitionList, EmptyState, ErrorBox, Field, Input, Modal, Select,
-  Spinner, Textarea, useToast,
+  Spinner, Textarea, Toggle, useToast,
 } from "../components/ui";
 import { api, uploadArchive } from "../lib/api";
 import { useApiGet, useDebounced } from "../lib/hooks";
@@ -40,6 +40,15 @@ export default function EvidenceDetailPage() {
   const debouncedLinkQuery = useDebounced(linkQuery, 300);
   const [linked, setLinked] = useState<{ type: string; id: number } | null>(null);
   const [showBlocks, setShowBlocks] = useState(false);
+  const [cloudOpen, setCloudOpen] = useState(false);
+  const [cloudIncludeImage, setCloudIncludeImage] = useState(true);
+  const [cloudInstruction, setCloudInstruction] = useState("Verify and structure the visible business information.");
+  const [cloudPreview, setCloudPreview] = useState<any>(null);
+  const [cloudConsent, setCloudConsent] = useState(false);
+  const [cloudBusy, setCloudBusy] = useState(false);
+
+  const cloudStatus = useApiGet<any>("/api/settings/cloud-ai");
+  const cloudJobs = useApiGet<any>(`/api/settings/cloud-ai/jobs?evidence_id=${evidenceId}`, [evidenceId]);
 
   useEffect(() => {
     if (data) setNotes(data.notes || "");
@@ -99,6 +108,11 @@ export default function EvidenceDetailPage() {
               Reject
             </Button>
             <Button size="sm" icon={<RefreshCw size={14} />} onClick={() => setReprocessOpen(true)}>Reprocess</Button>
+            <Button size="sm" icon={<Sparkles size={14} />} onClick={() => {
+              setCloudPreview(null);
+              setCloudConsent(false);
+              setCloudOpen(true);
+            }}>Cloud AI</Button>
           </>
         }
       />
@@ -266,6 +280,46 @@ export default function EvidenceDetailPage() {
             )}
           </Card>
 
+          <Card
+            title="Cloud AI assist"
+            subtitle="Optional, per-image consent required. Suggestions never overwrite verified records."
+            actions={
+              <Button size="sm" icon={<Sparkles size={14} />} onClick={() => {
+                setCloudPreview(null);
+                setCloudConsent(false);
+                setCloudOpen(true);
+              }}>Preview & ask</Button>
+            }
+          >
+            {cloudJobs.data?.items?.length ? (
+              <div className="stack">
+                {cloudJobs.data.items.map((job: any) => (
+                  <div key={job.id} className="class-row">
+                    <div className="class-head">
+                      <Badge status={job.status} />
+                      <strong>{job.model}</strong>
+                      <span className="muted small">{dateTime(job.created_at)}</span>
+                      {job.response_text && (
+                        <Button size="sm" variant="ghost" icon={<Clipboard size={13} />}
+                          onClick={() => { navigator.clipboard?.writeText(job.response_text); toast.push("success", "Cloud AI response copied"); }}>
+                          Copy
+                        </Button>
+                      )}
+                    </div>
+                    {job.response_text && <pre className="ocr-text">{job.response_text}</pre>}
+                    {job.error && <p className="muted small">{job.error}</p>}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="muted">
+                {cloudStatus.data?.enabled
+                  ? "No Cloud AI runs for this evidence yet. Click Preview & ask to inspect the exact payload first."
+                  : "Cloud AI is currently disabled. Enable it in Settings when you want optional vision assistance."}
+              </p>
+            )}
+          </Card>
+
           {data.error_message && (
             <div className="error-box"><TriangleAlert size={18} /><div><strong>Processing message</strong><p>{data.error_message}</p></div></div>
           )}
@@ -336,6 +390,85 @@ export default function EvidenceDetailPage() {
             </button>
           ))}
           {linkResults.data && (linkResults.data.items || []).length === 0 && <p className="muted">No matching records.</p>}
+        </div>
+      </Modal>
+
+      <Modal open={cloudOpen} onClose={() => setCloudOpen(false)} title="Cloud AI assist (optional)" width={680}
+        footer={<>
+          <Button variant="ghost" onClick={() => setCloudOpen(false)}>Close</Button>
+          <Button variant="default" loading={cloudBusy} onClick={async () => {
+            setCloudBusy(true);
+            try {
+              const preview = await api.post("/api/settings/cloud-ai/preview", {
+                evidence_id: evidenceId,
+                include_image: cloudIncludeImage,
+              });
+              setCloudPreview(preview);
+            } catch (err: any) {
+              toast.push("error", err.message);
+            } finally {
+              setCloudBusy(false);
+            }
+          }}>Preview payload</Button>
+          <Button
+            variant="primary"
+            icon={<Sparkles size={14} />}
+            loading={cloudBusy}
+            disabled={!cloudStatus.data?.enabled || !cloudConsent}
+            onClick={async () => {
+              setCloudBusy(true);
+              try {
+                const res = await api.post<any>("/api/settings/cloud-ai/process", {
+                  evidence_id: evidenceId,
+                  consent: true,
+                  include_image: cloudIncludeImage,
+                  instruction: cloudInstruction,
+                });
+                cloudJobs.reload();
+                if (res.status === "completed") {
+                  toast.push("success", "Cloud AI suggestion saved");
+                  setCloudOpen(false);
+                } else {
+                  toast.push("error", res.error || "Cloud AI request failed");
+                }
+              } catch (err: any) {
+                toast.push("error", err.message);
+              } finally {
+                setCloudBusy(false);
+              }
+            }}
+          >Send to Cloud AI</Button>
+        </>}>
+        {!cloudStatus.data?.enabled && (
+          <div className="error-box">
+            <TriangleAlert size={18} />
+            <div>
+              <strong>Cloud AI is disabled</strong>
+              <p>Enable and configure a provider in <Link className="text-link" to="/settings">Settings → Cloud AI</Link> before sending.</p>
+            </div>
+          </div>
+        )}
+        <div className="stack">
+          <Field label="Instruction">
+            <Textarea rows={2} value={cloudInstruction} onChange={(event) => setCloudInstruction(event.target.value)} />
+          </Field>
+          <Toggle
+            checked={cloudIncludeImage}
+            onChange={(value) => { setCloudIncludeImage(value); setCloudPreview(null); }}
+            label="Include evidence image (vision)"
+            hint="Sends the prepared image along with the local OCR transcript."
+          />
+          {cloudPreview && (
+            <Field label="Exact payload preview (nothing sent yet)">
+              <pre className="ocr-text">{JSON.stringify(cloudPreview, null, 2)}</pre>
+            </Field>
+          )}
+          <Toggle
+            checked={cloudConsent}
+            onChange={setCloudConsent}
+            label="I consent to send this evidence payload to the configured Cloud AI provider"
+            hint={cloudStatus.data?.model ? `Target: ${cloudStatus.data.provider || "openai-compatible"} / ${cloudStatus.data.model}` : undefined}
+          />
         </div>
       </Modal>
 

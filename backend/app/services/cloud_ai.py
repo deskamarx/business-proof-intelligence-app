@@ -104,11 +104,17 @@ def process_with_cloud(
     ]
     if include_image:
         image_path = Path(evidence.derivative_path or evidence.stored_path)
-        mime = "image/jpeg" if image_path.suffix.lower() in (".jpg", ".jpeg") else "image/png"
+        suffix = image_path.suffix.lower()
+        mime = (
+            "image/jpeg" if suffix in (".jpg", ".jpeg")
+            else "image/webp" if suffix == ".webp"
+            else "image/png"
+        )
         encoded = base64.b64encode(image_path.read_bytes()).decode("ascii")
         content.append({"type": "image_url", "image_url": {"url": f"data:{mime};base64,{encoded}"}})
 
-    url = config["base_url"].rstrip("/") + "/chat/completions"
+    base = config["base_url"].rstrip("/")
+    url = base if base.endswith("/chat/completions") else f"{base}/chat/completions"
     try:
         with httpx.Client(timeout=120) as client:
             response = client.post(

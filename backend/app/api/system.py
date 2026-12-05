@@ -1,6 +1,7 @@
 """Health, system information and activity."""
 from __future__ import annotations
 
+import os
 import platform
 import shutil
 import sys
@@ -8,7 +9,11 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-import psutil
+try:
+    import psutil
+except Exception:  # pragma: no cover - optional on Android/Chaquopy
+    psutil = None
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -42,19 +47,50 @@ def health(db: Session = Depends(get_db)):
     }
 
 
+def _memory_info() -> dict:
+    if psutil is not None:
+        memory = psutil.virtual_memory()
+        return {
+            "total_gb": round(memory.total / 1024**3, 1),
+            "available_gb": round(memory.available / 1024**3, 1),
+            "percent": memory.percent,
+        }
+    total = available = 0
+    try:
+        with open("/proc/meminfo", "r", encoding="ascii") as handle:
+            for line in handle:
+                if line.startswith("MemTotal:"):
+                    total = int(line.split()[1]) * 1024
+                elif line.startswith("MemAvailable:"):
+                    available = int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    percent = round((1 - available / total) * 100, 1) if total else 0.0
+    return {
+        "total_gb": round(total / 1024**3, 1),
+        "available_gb": round(available / 1024**3, 1),
+        "percent": percent,
+    }
+
+
+def _cpu_info() -> dict:
+    logical = (psutil.cpu_count(logical=True) if psutil is not None else None) or os.cpu_count() or 1
+    physical = psutil.cpu_count(logical=False) if psutil is not None else None
+    percent = psutil.cpu_percent(interval=0.1) if psutil is not None else 0.0
+    return {"logical": logical, "physical": physical, "percent": percent}
+
+
 @router.get("/system/info")
 def system_info(db: Session = Depends(get_db)):
-    memory = psutil.virtual_memory()
+    memory = _memory_info()
     disk = shutil.disk_usage(settings.project_root)
     evidence_count = int(db.execute(select(func.count()).select_from(EvidenceFile)).scalar_one())
     return {
         "application": {"name": settings.app_name, "version": __version__, "host": settings.host, "port": settings.port},
         "python": sys.version.split()[0],
         "platform": platform.platform(),
-        "cpu": {"logical": psutil.cpu_count(logical=True), "physical": psutil.cpu_count(logical=False),
-                 "percent": psutil.cpu_percent(interval=0.1)},
-        "memory": {"total_gb": round(memory.total / 1024**3, 1), "available_gb": round(memory.available / 1024**3, 1),
-                    "percent": memory.percent},
+        "cpu": _cpu_info(),
+        "memory": memory,
         "disk": {"free_gb": round(disk.free / 1024**3, 1), "total_gb": round(disk.total / 1024**3, 1)},
         "paths": {
             "database": str(settings.database_path),

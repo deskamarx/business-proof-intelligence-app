@@ -37,6 +37,10 @@ export default function SettingsPage() {
   const [values, setValues] = useState<Record<string, any>>(DEFAULTS);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const androidBridge = (window as any).BpiAndroid;
+  const [manifestUrl, setManifestUrl] = useState<string>(() =>
+    androidBridge?.getUpdateManifestUrl ? String(androidBridge.getUpdateManifestUrl() || "") : "",
+  );
 
   const settings = useApiGet<any>("/api/settings");
   const info = useApiGet<any>("/api/system/info");
@@ -245,7 +249,7 @@ export default function SettingsPage() {
               <Field label="Base URL" className="span-2" hint="e.g. https://api.example.com/v1 — never contacted unless you press Send.">
                 <Input value={values.cloud_ai_base_url} onChange={(event) => update("cloud_ai_base_url", event.target.value)} placeholder="https://api.example.com/v1" />
               </Field>
-              <Field label="API key" className="span-2" hint="Encrypted with Windows DPAPI. Leave blank to keep the existing key.">
+              <Field label="API key" className="span-2" hint="Encrypted locally on this device. Leave blank to keep the existing key.">
                 <Input type="password" value={values.cloud_ai_api_key} onChange={(event) => update("cloud_ai_api_key", event.target.value)} placeholder={cloud.data?.api_key_configured ? "•••••••• (configured)" : "Not configured"} />
               </Field>
             </div>
@@ -312,8 +316,47 @@ export default function SettingsPage() {
                 { label: "CPU", value: system.cpu ? `${system.cpu.logical} logical / ${system.cpu.physical} physical` : "—" },
                 { label: "Database tables", value: database.tables ?? "—" },
                 { label: "Schema version", value: database.schema_version ?? "—" },
+                ...(androidBridge ? [{
+                  label: "Android build",
+                  value: `v${androidBridge.getAppVersion()} (code ${androidBridge.getAppVersionCode()})`,
+                }] : []),
               ]}
             />
+            {androidBridge && (
+              <div className="info-panel">
+                <strong>Online app updates</strong>
+                <p className="muted small">
+                  Point this to a hosted JSON manifest (<span className="mono">versionCode</span>, <span className="mono">versionName</span>, <span className="mono">apkUrl</span>, <span className="mono">sha256</span>, <span className="mono">notes</span>). The app checks automatically on launch and lets you install signed updates in-app.
+                </p>
+                <div className="form-grid" style={{ marginTop: 10 }}>
+                  <Field label="Update manifest URL" className="span-2">
+                    <Input
+                      value={manifestUrl}
+                      onChange={(event) => setManifestUrl(event.target.value)}
+                      placeholder="https://example.com/bpi/update.json"
+                    />
+                  </Field>
+                </div>
+                <div className="row-actions" style={{ marginTop: 10 }}>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      androidBridge.setUpdateManifestUrl(manifestUrl.trim());
+                      toast.push("success", "Update URL saved");
+                    }}
+                  >Save update URL</Button>
+                  <Button
+                    size="sm"
+                    icon={<RefreshCw size={14} />}
+                    onClick={() => {
+                      androidBridge.setUpdateManifestUrl(manifestUrl.trim());
+                      androidBridge.checkForUpdates();
+                    }}
+                  >Check for updates</Button>
+                </div>
+              </div>
+            )}
             <div className="row-actions">
               <Link to="/help"><Button icon={<Sparkles size={14} />}>How it works</Button></Link>
               <a href="/api/docs" target="_blank" rel="noreferrer"><Button variant="ghost" icon={<Settings2 size={14} />}>API documentation</Button></a>

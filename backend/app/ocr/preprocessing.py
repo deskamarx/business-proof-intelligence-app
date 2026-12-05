@@ -1,17 +1,18 @@
 """Image loading, orientation correction and OCR-oriented normalisation.
 
 Original files are never modified.  Everything here operates on in-memory
-copies or files under ``storage/derivatives``.
+copies or files under ``storage/derivatives``.  Only Pillow is required so the
+same code runs on desktop, cloud and Android (Chaquopy) without OpenCV/NumPy.
 """
 from __future__ import annotations
 
+import math
+import statistics
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
-import cv2
-import numpy as np
-from PIL import ExifTags, Image, ImageOps
+from PIL import ExifTags, Image, ImageEnhance, ImageOps, ImageStat
 
 try:  # HEIC support is optional depending on the platform wheel.
     import pillow_heif
@@ -71,71 +72,36 @@ def load_image(path: str | Path) -> LoadedImage:
         raise ImageLoadError(str(exc)) from exc
 
 
-def pil_to_bgr(image: Image.Image) -> np.ndarray:
-    return cv2.cvtColor(np.asarray(image, dtype=np.uint8), cv2.COLOR_RGB2BGR)
-
-
-def _contrast_score(gray: np.ndarray) -> float:
-    return float(np.std(gray))
-
-
 def prepare_for_ocr(
     image: Image.Image,
     max_side: int = 2000,
     enhance: bool = True,
-) -> tuple[np.ndarray, dict[str, Any]]:
-    """Return a BGR array sized for OCR plus a description of what changed."""
+) -> tuple[Image.Image, dict[str, Any]]:
+    """Return an image sized for OCR plus a description of what changed."""
     meta: dict[str, Any] = {"resized": False, "enhanced": False, "scale": 1.0}
-    bgr = pil_to_bgr(image)
-    height, width = bgr.shape[:2]
-    longest = max(height, width)
+    prepared = image.copy()
+    width, height = prepared.size
+    longest = max(width, height)
     if max_side and longest > max_side:
         scale = max_side / float(longest)
-        bgr = cv2.resize(bgr, (max(1, int(width * scale)), max(1, int(height * scale))), interpolation=cv2.INTER_AREA)
+        prepared = prepared.resize(
+            (max(1, int(width * scale)), max(1, int(height * scale))),
+            Image.LANCZOS,
+        )
         meta.update(resized=True, scale=round(scale, 4))
 
     if enhance:
-        gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-        if _contrast_score(gray) < 45.0:
-            clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
-            enhanced_gray = clahe.apply(gray)
-            bgr = cv2.cvtColor(enhanced_gray, cv2.COLOR_GRAY2BGR)
+        gray = prepared.convert("L")
+        stats = ImageStat.Stat(gray)
+        if stats.stddev and stats.stddev[0] < 45.0:
+            prepared = ImageEnhance.Contrast(prepared).enhance(1.6)
             meta["enhanced"] = True
-        if gray.mean() < 50:  # very dark screenshots: gentle gamma correction
+        if stats.mean and stats.mean[0] < 50:
             gamma = 1.5
-            table = np.array([((i / 255.0) ** (1 / gamma)) * 255 for i in range(256)]).astype("uint8")
-            bgr = cv2.LUT(bgr, table)
+            table = [min(255, int(((i / 255.0) ** (1 / gamma)) * 255)) for i in range(256)]
+            prepared = prepared.point(table * 3)
             meta["gamma"] = gamma
-    return bgr, meta
-
-
-def deskew_angle(bgr: np.ndarray) -> float:
-    """Estimate small skew angles from text-like connected components."""
-    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-    gray = cv2.bitwise_not(gray)
-    thresh = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)[1]
-    coords = np.column_stack(np.where(thresh > 0))
-    if coords.shape[0] < 500:
-        return 0.0
-    angle = cv2.minAreaRect(coords)[-1]
-    if angle < -45:
-        angle = 90 + angle
-    if -45 <= angle < -45:
-        return 0.0
-    if abs(angle) > 15:
-        return 0.0
-    return float(angle)
-
-
-def rotate(bgr: np.ndarray, angle: float) -> np.ndarray:
-    if abs(angle) < 0.5:
-        return bgr
-    height, width = bgr.shape[:2]
-    center = (width // 2, height // 2)
-    matrix = cv2.getRotationMatrix2D(center, angle, 1.0)
-    return cv2.warpAffine(
-        bgr, matrix, (width, height), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE
-    )
+    return prepared, meta
 
 
 def make_thumbnail(image: Image.Image, max_side: int = 480) -> Image.Image:
@@ -144,7 +110,42 @@ def make_thumbnail(image: Image.Image, max_side: int = 480) -> Image.Image:
     return thumb
 
 
-def perceptual_hash(image: Image.Image) -> str:
-    import imagehash
+_DCT_SIZE = 32
+_DCT_MATRIX = [
+    [math.cos(math.pi * (2 * n + 1) * k / (2 * _DCT_SIZE)) for n in range(_DCT_SIZE)]
+    for k in range(_DCT_SIZE)
+]
 
-    return str(imagehash.phash(image))
+
+def _dct_2d(pixels: list[list[float]]) -> list[list[float]]:
+    size = _DCT_SIZE
+    rows = [
+        [sum(_DCT_MATRIX[u][x] * pixels[x][y] for x in range(size)) for y in range(size)]
+        for u in range(size)
+    ]
+    return [
+        [sum(rows[u][v] * _DCT_MATRIX[y][v] for v in range(size)) for y in range(size)]
+        for u in range(size)
+    ]
+
+
+def perceptual_hash(image: Image.Image) -> str:
+    """64-bit DCT perceptual hash, implemented in pure Python.
+
+    The value is a 16-character lowercase hex string so it can be compared with
+    :func:`app.evidence.repository.hamming_distance` and split into bands.
+    """
+    gray = image.convert("L").resize((_DCT_SIZE, _DCT_SIZE), Image.LANCZOS)
+    flat = list(gray.getdata())
+    pixels = [
+        [float(flat[row * _DCT_SIZE + column]) for column in range(_DCT_SIZE)]
+        for row in range(_DCT_SIZE)
+    ]
+    coefficients = _dct_2d(pixels)
+    low = [coefficients[row][column] for row in range(8) for column in range(8)]
+    median = statistics.median(low)
+    value = 0
+    for index, coefficient in enumerate(low):
+        if coefficient > median:
+            value |= 1 << index
+    return f"{value:016x}"

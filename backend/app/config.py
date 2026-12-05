@@ -11,8 +11,7 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import BaseSettings, Field
 
 
 def _running_frozen() -> bool:
@@ -52,12 +51,11 @@ PROJECT_ROOT = _data_root()
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_prefix="BPI_",
-        env_file=str(PROJECT_ROOT / ".env"),
-        env_file_encoding="utf-8",
-        extra="ignore",
-    )
+    class Config:
+        env_prefix = "BPI_"
+        env_file = str(PROJECT_ROOT / ".env")
+        env_file_encoding = "utf-8"
+        extra = "ignore"
 
     # ------------------------------------------------------------------ app
     app_name: str = "Business Proof Intelligence"

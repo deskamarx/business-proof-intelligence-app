@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.BPI" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#0f172a</item>
+        <item name="android:windowBackground">#ffffff</item>
+    </style>
+</resources>

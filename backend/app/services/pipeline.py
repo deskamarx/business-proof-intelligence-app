@@ -62,8 +62,10 @@ def process_evidence(
         _log(session, evidence_id, "Processing started", context={"engine": engine, "language": language})
         session.flush()
         proof_id = evidence.proof_id
-        ocr_engine = engine or "paddle"
-        ocr_language = language or "auto"
+        from app.config import settings as app_settings
+
+        ocr_engine = engine or app_settings.ocr_engine or "paddle"
+        ocr_language = language or app_settings.ocr_language or "auto"
 
     try:
         with session_scope() as session:

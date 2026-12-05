@@ -4,8 +4,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import cv2
-
 from app.config import settings
 from app.core.logging import get_logger
 from app.evidence.repository import write_thumbnail
@@ -26,7 +24,7 @@ def prepare_derivative(evidence: EvidenceFile) -> tuple[str, dict]:
         raise FileNotFoundError(f"Original evidence missing: {original}")
 
     loaded = load_image(original)
-    bgr, meta = prepare_for_ocr(loaded.image, max_side=settings.ocr_max_side, enhance=True)
+    prepared, meta = prepare_for_ocr(loaded.image, max_side=settings.ocr_max_side, enhance=True)
 
     if not evidence.thumbnail_path or not Path(evidence.thumbnail_path).exists():
         evidence.thumbnail_path = write_thumbnail(loaded.image, evidence.proof_id)
@@ -46,9 +44,6 @@ def prepare_derivative(evidence: EvidenceFile) -> tuple[str, dict]:
     derivative_dir = settings.derivatives_dir / evidence.proof_id
     derivative_dir.mkdir(parents=True, exist_ok=True)
     target = derivative_dir / f"{evidence.proof_id}_ocr.jpg"
-    ok, encoded = cv2.imencode(".jpg", bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 92])
-    if not ok:
-        raise RuntimeError("Failed to encode OCR derivative")
-    target.write_bytes(encoded.tobytes())
+    prepared.save(target, format="JPEG", quality=92)
     evidence.derivative_path = str(target)
     return str(target), {**meta, "derivative": True, "orientation_applied": loaded.orientation_applied}
