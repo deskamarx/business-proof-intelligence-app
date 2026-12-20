@@ -4,8 +4,21 @@ Local-first application for turning business evidence (invoices, receipts, chat
 screenshots, bank slips, IMEI photos) into structured, verified, reconciled and
 auditable records. Every record is traceable to a permanent Proof ID.
 
-**Live demo:** https://bpi-bai3.onrender.com _(Render free instance currently unreachable — see Modal below)_
-**Source:** https://github.com/abraar05/business-proof-intelligence
+**Android APK:** [Download BPI-android-release.apk](https://github.com/deskamarx/business-proof-intelligence-app/releases/latest/download/BPI-android-release.apk) _(signed, offline OCR)_
+**Web frontend:** https://deskamarx.github.io/business-proof-intelligence-app/ _(static UI; run/deploy the backend for full functionality)_
+**Source:** https://github.com/deskamarx/business-proof-intelligence-app
+
+## Android app (offline)
+
+The signed release APK runs the complete backend on-device via Chaquopy
+(FastAPI + SQLite + Pillow) and uses Tesseract through a native Java bridge
+(`eng`, `ben`, `chi_sim` language data bundled). No remote AI calls are made by
+default.
+
+- Download: [BPI-android-release.apk](https://github.com/deskamarx/business-proof-intelligence-app/releases/latest/download/BPI-android-release.apk)
+- Install: `adb install BPI-android-release.apk` (Android 7.0+, arm64-v8a / x86_64)
+- SHA-256: `af1d7531fd6844d7f1779551b3c79fc5a9e34b643e8a872317e39711345302b9`
+- In-app updates: see [`docs/ANDROID-UPDATES.md`](docs/ANDROID-UPDATES.md)
 
 ## Quick start (Windows 11, no admin)
 

@@ -15,6 +15,7 @@ build/
 dist_installer/
 release/
 *.zip
+*.apk
 
 # Runtime data — never committed
 database/*.sqlite3*

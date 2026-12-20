@@ -19,7 +19,13 @@ Upload a JSON file to any HTTPS URL (e.g. GitHub Releases, Cloudflare R2, S3, or
 
 - `versionCode` must be strictly greater than the installed build's `versionCode` (currently `1`).
 - `sha256` is verified after download before launching the Android installer.
-- Always sign new releases with the same keystore (`android/bpi-release.jks`) so Android allows seamless in-place upgrades without uninstalling.
+- Always sign new releases with the same keystore so Android allows seamless in-place upgrades without uninstalling. The signing keystore and `android/keystore.properties` are local and gitignored; back up the keystore and keep its passwords safe.
+
+The latest signed APK is published at:
+
+```
+https://github.com/deskamarx/business-proof-intelligence-app/releases/latest/download/BPI-android-release.apk
+```
 
 ## 2. Configure the app
 
