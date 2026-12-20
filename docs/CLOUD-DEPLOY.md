@@ -35,18 +35,24 @@ Every subsequent `git push` to `main` redeploys automatically.
 
 ## Connect the GitHub Pages frontend
 
-The Pages site is a static build with no backend. To use it against this
-deployment:
+The Pages site is a static build with no backend. There are two ways to connect
+it to a real API:
 
-1. Add a GitHub Actions **repository variable** named `BPI_API_BASE` containing
-   the service URL, for example `https://bpi-xxxx.onrender.com`.
-2. Re-run **Deploy web frontend to GitHub Pages**; the workflow passes the
-   variable to Vite as `VITE_API_BASE`.
-3. Keep `https://deskamarx.github.io` in `BPI_CORS_ORIGINS` so the browser
-   accepts cross-origin API responses.
+- **Runtime:** open the Pages URL, enter the backend origin in **Connect a
+  running BPI engine** (for example a local engine, tunnel or deployed HTTPS
+  URL) and press **Connect**. The value is stored only in that browser.
+- **Build time:** add a GitHub Actions **repository variable** named
+  `BPI_API_BASE` containing the service URL (for example
+  `https://bpi-xxxx.onrender.com`), then re-run **Deploy web frontend to GitHub
+  Pages**. The workflow passes it to Vite as `VITE_API_BASE`.
 
-Without `BPI_API_BASE`, the Pages build intentionally shows a static-preview
-screen with the Android APK link instead of failing API requests.
+In either case keep the Pages origin in `BPI_CORS_ORIGINS` (for example
+`https://deskamarx.github.io`; the backend defaults already include it and
+`render.yaml` sets it explicitly). The engine also answers private-network
+preflights so a public Pages page can reach a loopback/LAN backend.
+
+Without a reachable backend, the Pages build shows the connection screen with
+the Android APK link instead of failing API requests.
 
 ## Behaviour of the free instance
 

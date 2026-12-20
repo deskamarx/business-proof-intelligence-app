@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 (2026-12-20)
+- Fixed smartphone layouts: the top bar wraps its search field instead of overflowing, page transitions no longer rasterize header text at the wrong scale on Android WebView, and menu/drawer tap targets are larger with an explicit sidebar close button.
+- Fixed search result rows blowing out phone card widths and made record drawers use the responsive 94vw width.
+- Added a runtime "Connect a running BPI engine" screen on the static GitHub Pages build so it can target a local, tunneled or deployed backend without rebuilding; saved per browser.
+- Backend CORS defaults now allow the GitHub Pages origin and private-network preflight for loopback/LAN engines.
+
 ## 1.0.1 (2026-12-20)
 - Fixed GitHub Pages project-subpath routing (`BrowserRouter` basename) and added a static-preview fallback when no backend is reachable.
 - Added `VITE_API_BASE` support for split frontend/API deployments and cleaned up API error messages.

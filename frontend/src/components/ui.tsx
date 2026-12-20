@@ -392,7 +392,7 @@ export function Drawer({
   if (!open) return null;
   return (
     <div className="overlay" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div className="drawer" style={{ width }}>
+      <div className="drawer" style={{ maxWidth: width }}>
         <header className="modal-head">
           <h2>{title}</h2>
           <IconButton title="Close" onClick={onClose}><X size={18} /></IconButton>

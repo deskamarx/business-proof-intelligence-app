@@ -17,24 +17,29 @@ default.
 
 - Download: [BPI-android-release.apk](https://github.com/deskamarx/business-proof-intelligence-app/releases/latest/download/BPI-android-release.apk)
 - Install: `adb install BPI-android-release.apk` (Android 7.0+, arm64-v8a / x86_64)
-- SHA-256: `e201eb50f2d3de573c4d1c8d69ef84f7c540e077e6de2ef2f391df0b8fdb1fdf`
+- SHA-256: `2036b12ef86cb556bbe24fea6a3bc4b3592f752394b75e5953f51b6da572503f`
 - In-app updates: see [`docs/ANDROID-UPDATES.md`](docs/ANDROID-UPDATES.md)
 
 ## Web frontend (GitHub Pages)
 
 The Pages deployment is the React interface only. It has no Python backend, so
-without a deployed API it shows a static-preview screen with the APK download and
-deployment links instead of broken API calls.
+when no API answers it shows a **Connect a running BPI engine** screen instead
+of broken API calls. Enter the URL of a local or deployed backend there (saved
+per browser) to use the Pages site without rebuilding.
 
-To connect it to a hosted backend:
+You can also bake the backend origin into the Pages build:
 
 1. Deploy the backend (Docker, Render or Modal) and confirm `/api/health` works.
 2. In GitHub → **Settings → Secrets and variables → Actions → Variables**, add
    `BPI_API_BASE` with the backend origin, for example `https://bpi.onrender.com`.
-3. Allow the Pages origin in the backend's CORS settings, for example
-   `BPI_CORS_ORIGINS='["https://deskamarx.github.io"]'` (already set in
-   `render.yaml`).
+3. Allow the Pages origin in the backend's CORS settings; the built-in defaults
+   already include `https://deskamarx.github.io`, and `BPI_CORS_ORIGINS` can be
+   set explicitly for other hosts (already set in `render.yaml`).
 4. Re-run the **Deploy web frontend to GitHub Pages** workflow.
+
+No backend host is currently provisioned from this repository's build
+environment; until one is deployed or connected at runtime, the Pages URL shows
+the connection screen.
 
 The Pages workflow builds with the repository base path and publishes
 `frontend/dist` to the `gh-pages` branch, including a `404.html` fallback for

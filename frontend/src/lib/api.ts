@@ -10,12 +10,53 @@ export class ApiError extends Error {
  * Optional backend origin for split deployments (e.g. static frontend on
  * GitHub Pages + API elsewhere). Empty means same-origin, which is what the
  * desktop, Android and local web builds use.
+ *
+ * The value can also be set at runtime from the connection screen so a static
+ * Pages build can talk to a backend that the user runs or deploys later.
  */
-export const API_BASE = (import.meta.env.VITE_API_BASE || "").replace(/\/+$/, "");
+const ENV_API_BASE = (import.meta.env.VITE_API_BASE || "").replace(/\/+$/, "");
+const API_BASE_STORAGE_KEY = "bpi.apiBase";
+
+function normalizeApiBase(value: string): string {
+  const trimmed = value.trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  const candidate = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+  const parsed = new URL(candidate);
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("Use an http:// or https:// backend URL");
+  }
+  return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
+}
+
+function storedApiBase(): string {
+  try {
+    return normalizeApiBase(window.localStorage.getItem(API_BASE_STORAGE_KEY) || "");
+  } catch {
+    return "";
+  }
+}
+
+let apiBase = storedApiBase() || ENV_API_BASE;
+
+export function getApiBase(): string {
+  return apiBase;
+}
+
+export function setApiBase(value: string): string {
+  const normalized = normalizeApiBase(value) || ENV_API_BASE;
+  apiBase = normalized;
+  try {
+    if (normalized) window.localStorage.setItem(API_BASE_STORAGE_KEY, normalized);
+    else window.localStorage.removeItem(API_BASE_STORAGE_KEY);
+  } catch {
+    // Private browsing can deny storage; the in-memory value still works.
+  }
+  return apiBase;
+}
 
 export function apiUrl(path: string): string {
   if (/^https?:\/\//i.test(path)) return path;
-  return `${API_BASE}${path}`;
+  return `${apiBase}${path}`;
 }
 
 async function parse(response: Response): Promise<any> {

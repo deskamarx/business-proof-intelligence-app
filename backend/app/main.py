@@ -73,6 +73,19 @@ app.add_middleware(
 
 
 @app.middleware("http")
+async def private_network_access(request: Request, call_next):
+    """Allow a public static frontend (e.g. GitHub Pages) to reach a local engine.
+
+    Browsers send a CORS preflight with ``Access-Control-Request-Private-Network``
+    when a public page calls a loopback/LAN address.
+    """
+    response = await call_next(request)
+    if request.headers.get("access-control-request-private-network", "").lower() == "true":
+        response.headers["Access-Control-Allow-Private-Network"] = "true"
+    return response
+
+
+@app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")

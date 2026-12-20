@@ -14,16 +14,16 @@ The manifest for the latest release lives at [`docs/update.json`](update.json) a
 
 ```json
 {
-  "versionCode": 2,
-  "versionName": "1.0.1",
+  "versionCode": 3,
+  "versionName": "1.0.2",
   "apkUrl": "https://github.com/deskamarx/business-proof-intelligence-app/releases/latest/download/BPI-android-release.apk",
-  "sha256": "e201eb50f2d3de573c4d1c8d69ef84f7c540e077e6de2ef2f391df0b8fdb1fdf",
+  "sha256": "2036b12ef86cb556bbe24fea6a3bc4b3592f752394b75e5953f51b6da572503f",
   "notes": "Release notes shown in the update prompt.",
   "mandatory": false
 }
 ```
 
-- `versionCode` must be strictly greater than the installed build's `versionCode` (current release: `2`).
+- `versionCode` must be strictly greater than the installed build's `versionCode` (current release: `3`).
 - `sha256` is verified after download before launching the Android installer.
 - `docs/update.json` is also attached to the GitHub Release so the default URL always resolves to the latest manifest.
 - Always sign new releases with the same keystore so Android allows seamless in-place upgrades without uninstalling. The signing keystore and `android/keystore.properties` are local and gitignored; back up the keystore and keep its passwords safe.

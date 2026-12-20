@@ -124,6 +124,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       </header>
 
       <aside className={`sidebar ${open ? "open" : ""}`}>
+        <button className="sidebar-close" onClick={() => setOpen(false)} aria-label="Close menu">
+          <X size={18} />
+        </button>
         <div className="sidebar-intro">
           <span className="eyebrow">Evidence system</span>
           <p>Local-first records. Every figure below traces back to a permanently preserved proof.</p>

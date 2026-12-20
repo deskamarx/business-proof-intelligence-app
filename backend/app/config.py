@@ -59,11 +59,15 @@ class Settings(BaseSettings):
 
     # ------------------------------------------------------------------ app
     app_name: str = "Business Proof Intelligence"
-    version: str = "1.0.1"
+    version: str = "1.0.2"
     host: str = "127.0.0.1"
     port: int = 8722
     debug: bool = False
-    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"])
+    cors_origins: list[str] = Field(default_factory=lambda: [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "https://deskamarx.github.io",
+    ])
 
     # --------------------------------------------------------------- paths
     project_root: Path = PROJECT_ROOT

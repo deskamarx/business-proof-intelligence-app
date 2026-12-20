@@ -1,9 +1,9 @@
-import React from "react";
+import React, { useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 import { Download, Github, RefreshCw, Server, ShieldCheck, Smartphone, WifiOff } from "lucide-react";
 import Layout from "./components/Layout";
-import { Button, EmptyState, Spinner } from "./components/ui";
-import { API_BASE } from "./lib/api";
+import { Button, EmptyState, Input, Spinner } from "./components/ui";
+import { getApiBase, setApiBase } from "./lib/api";
 import { useApiGet } from "./lib/hooks";
 import DashboardPage from "./pages/DashboardPage";
 import EvidencePage from "./pages/EvidencePage";
@@ -38,6 +38,20 @@ function Aurora() {
 
 function BackendOffline({ detail, onRetry }: { detail: string | null; onRetry: () => void }) {
   const reason = detail || "No backend answered at /api/health.";
+  const [base, setBase] = useState(getApiBase());
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const connect = (event: React.FormEvent) => {
+    event.preventDefault();
+    try {
+      setBase(setApiBase(base));
+      setFormError(null);
+      onRetry();
+    } catch (error: any) {
+      setFormError(error?.message || "Enter a valid backend URL");
+    }
+  };
+
   return (
     <div className="offline-shell">
       <Aurora />
@@ -50,13 +64,34 @@ function BackendOffline({ detail, onRetry }: { detail: string | null; onRetry: (
           </div>
         </div>
 
-        <span className="eyebrow">Static web preview</span>
-        <h1>This page is the interface,<br /><em>not the local engine.</em></h1>
+        <span className="eyebrow">Backend not connected</span>
+        <h1>This page is the interface,<br /><em>connect the local engine.</em></h1>
         <p className="offline-lead">
           GitHub Pages hosts the React frontend only. BPI normally runs its FastAPI backend,
-          SQLite vault and OCR engine on your own machine, so this URL has no API.
+          SQLite vault and OCR engine on your own machine or on a deployed host.
           <span className="offline-detail">{reason}</span>
         </p>
+
+        <form className="offline-connect" onSubmit={connect}>
+          <label htmlFor="bpi-api-base">Connect a running BPI engine</label>
+          <div className="offline-connect-row">
+            <Input
+              id="bpi-api-base"
+              value={base}
+              onChange={(event) => setBase(event.target.value)}
+              placeholder="http://127.0.0.1:8722 or https://your-api.example.com"
+              inputMode="url"
+              autoComplete="url"
+            />
+            <Button type="submit" variant="primary" icon={<Server size={15} />}>Connect</Button>
+          </div>
+          {formError && <span className="offline-connect-error">{formError}</span>}
+          <span className="offline-connect-hint">
+            Saved only in this browser. Start the backend locally, use the engine inside the
+            Android app on <code>127.0.0.1:8722</code>, or enter a deployed API URL. The backend
+            must allow this page's origin in <code>BPI_CORS_ORIGINS</code>.
+          </span>
+        </form>
 
         <div className="offline-actions">
           <a className="btn btn-primary btn-md" href={APK_URL}>
@@ -88,9 +123,8 @@ function BackendOffline({ detail, onRetry }: { detail: string | null; onRetry: (
 
         <p className="offline-note">
           <WifiOff size={13} />
-          Running the backend on this computer? Start it on <code>127.0.0.1:8722</code> and retry.
-          To target a deployed API, build with <code>VITE_API_BASE=https://your-api</code>
-          {API_BASE ? <> (current: <code>{API_BASE}</code>)</> : null}.
+          Current target: <code>{getApiBase() || "same origin"}</code>. You can also bake a
+          default into a build with <code>VITE_API_BASE=https://your-api</code>.
         </p>
       </main>
     </div>
