@@ -17,8 +17,28 @@ default.
 
 - Download: [BPI-android-release.apk](https://github.com/deskamarx/business-proof-intelligence-app/releases/latest/download/BPI-android-release.apk)
 - Install: `adb install BPI-android-release.apk` (Android 7.0+, arm64-v8a / x86_64)
-- SHA-256: `af1d7531fd6844d7f1779551b3c79fc5a9e34b643e8a872317e39711345302b9`
+- SHA-256: `e201eb50f2d3de573c4d1c8d69ef84f7c540e077e6de2ef2f391df0b8fdb1fdf`
 - In-app updates: see [`docs/ANDROID-UPDATES.md`](docs/ANDROID-UPDATES.md)
+
+## Web frontend (GitHub Pages)
+
+The Pages deployment is the React interface only. It has no Python backend, so
+without a deployed API it shows a static-preview screen with the APK download and
+deployment links instead of broken API calls.
+
+To connect it to a hosted backend:
+
+1. Deploy the backend (Docker, Render or Modal) and confirm `/api/health` works.
+2. In GitHub → **Settings → Secrets and variables → Actions → Variables**, add
+   `BPI_API_BASE` with the backend origin, for example `https://bpi.onrender.com`.
+3. Allow the Pages origin in the backend's CORS settings, for example
+   `BPI_CORS_ORIGINS='["https://deskamarx.github.io"]'` (already set in
+   `render.yaml`).
+4. Re-run the **Deploy web frontend to GitHub Pages** workflow.
+
+The Pages workflow builds with the repository base path and publishes
+`frontend/dist` to the `gh-pages` branch, including a `404.html` fallback for
+deep links.
 
 ## Quick start (Windows 11, no admin)
 
@@ -31,9 +51,9 @@ default.
 ```
 # backend
 set PYTHONPATH=backend
-python -m uvicorn app.main:app --port 8730
+python -m uvicorn app.main:app --port 8722
 
-# frontend (dev, proxies /api to :8730)
+# frontend (dev, proxies /api to :8722)
 cd frontend && npm install && npm run dev
 ```
 

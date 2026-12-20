@@ -11,9 +11,15 @@ val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
-val buildPythonPath = localProps.getProperty("buildPython")
-    ?: System.getenv("BPI_BUILD_PYTHON")
-    ?: "/root/.local/share/uv/python/cpython-3.12-linux-aarch64-musl/bin/python3.12"
+val buildPythonPath: String = (
+    localProps.getProperty("buildPython")
+        ?: System.getenv("BPI_BUILD_PYTHON")
+        ?: project.findProperty("buildPython") as String?
+    )?.trim()?.ifEmpty { null }
+    ?: error(
+        "No Python 3.12 executable configured for Chaquopy. Set `buildPython=/path/to/python3.12` " +
+            "in android/local.properties or export BPI_BUILD_PYTHON."
+    )
 
 val backendSource = rootProject.file("../backend/app")
 val frontendDist = rootProject.file("../frontend/dist")
@@ -56,8 +62,8 @@ android {
         applicationId = "com.bpi.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }

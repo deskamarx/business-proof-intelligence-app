@@ -21,10 +21,13 @@ object UpdateManager {
     private const val TAG = "BPI-Update"
     private const val PREFS_NAME = "bpi_updates"
     private const val KEY_MANIFEST_URL = "manifest_url"
+    const val DEFAULT_MANIFEST_URL =
+        "https://github.com/deskamarx/business-proof-intelligence-app/releases/latest/download/update.json"
 
     fun getManifestUrl(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getString(KEY_MANIFEST_URL, "")?.trim().orEmpty()
+        val saved = prefs.getString(KEY_MANIFEST_URL, "")?.trim().orEmpty()
+        return saved.ifEmpty { DEFAULT_MANIFEST_URL }
     }
 
     fun setManifestUrl(context: Context, url: String) {

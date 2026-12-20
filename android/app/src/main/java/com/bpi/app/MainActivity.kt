@@ -139,6 +139,10 @@ class MainActivity : Activity() {
                     }
                     return@Thread
                 }
+                BpiApplication.startupError?.let { detail ->
+                    runOnUiThread { showError(detail) }
+                    return@Thread
+                }
                 Thread.sleep(500L)
             }
             val detail = BpiApplication.startupError ?: "Timed out waiting for the local server."

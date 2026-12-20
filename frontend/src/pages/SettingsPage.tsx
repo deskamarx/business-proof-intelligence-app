@@ -9,7 +9,7 @@ import {
   Badge, Button, Card, DataTable, DefinitionList, ErrorBox, Field, Input, Select,
   Spinner, Stat, Tabs, Textarea, Toggle, useToast,
 } from "../components/ui";
-import { api } from "../lib/api";
+import { api, apiUrl } from "../lib/api";
 import { useApiGet } from "../lib/hooks";
 import { bytes, dateTime, timeAgo, titleCase } from "../lib/format";
 
@@ -326,7 +326,10 @@ export default function SettingsPage() {
               <div className="info-panel">
                 <strong>Online app updates</strong>
                 <p className="muted small">
-                  Point this to a hosted JSON manifest (<span className="mono">versionCode</span>, <span className="mono">versionName</span>, <span className="mono">apkUrl</span>, <span className="mono">sha256</span>, <span className="mono">notes</span>). The app checks automatically on launch and lets you install signed updates in-app.
+                  The app checks the signed release manifest on launch and lets you install updates in-app.
+                  You can override the hosted JSON URL (<span className="mono">versionCode</span>,{" "}
+                  <span className="mono">versionName</span>, <span className="mono">apkUrl</span>,{" "}
+                  <span className="mono">sha256</span>, <span className="mono">notes</span>) here.
                 </p>
                 <div className="form-grid" style={{ marginTop: 10 }}>
                   <Field label="Update manifest URL" className="span-2">
@@ -359,7 +362,7 @@ export default function SettingsPage() {
             )}
             <div className="row-actions">
               <Link to="/help"><Button icon={<Sparkles size={14} />}>How it works</Button></Link>
-              <a href="/api/docs" target="_blank" rel="noreferrer"><Button variant="ghost" icon={<Settings2 size={14} />}>API documentation</Button></a>
+              <a href={apiUrl("/api/docs")} target="_blank" rel="noreferrer"><Button variant="ghost" icon={<Settings2 size={14} />}>API documentation</Button></a>
             </div>
           </div>
         )}

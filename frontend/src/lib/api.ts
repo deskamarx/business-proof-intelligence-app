@@ -6,28 +6,50 @@ export class ApiError extends Error {
   }
 }
 
-async function parse(response: Response) {
+/**
+ * Optional backend origin for split deployments (e.g. static frontend on
+ * GitHub Pages + API elsewhere). Empty means same-origin, which is what the
+ * desktop, Android and local web builds use.
+ */
+export const API_BASE = (import.meta.env.VITE_API_BASE || "").replace(/\/+$/, "");
+
+export function apiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${API_BASE}${path}`;
+}
+
+async function parse(response: Response): Promise<any> {
   const text = await response.text();
   if (!text) return null;
   try {
     return JSON.parse(text);
   } catch {
-    return text;
+    // Static hosts (e.g. GitHub Pages) return HTML 404 pages for /api/*.
+    return null;
   }
 }
 
 async function request<T = any>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(path, {
-    ...options,
-    headers: {
-      ...(options.body && !(options.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
-      ...(options.headers || {}),
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetch(apiUrl(path), {
+      ...options,
+      headers: {
+        ...(options.body && !(options.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
+        ...(options.headers || {}),
+      },
+    });
+  } catch {
+    throw new ApiError("Could not reach the backend. Is the local engine running?", 0);
+  }
   const data = await parse(response);
   if (!response.ok) {
-    const detail = data && typeof data === "object" && "detail" in data ? (data as any).detail : data;
-    throw new ApiError(typeof detail === "string" ? detail : `Request failed (${response.status})`, response.status);
+    let detail: unknown = data && typeof data === "object" && "detail" in data ? (data as any).detail : data;
+    if (Array.isArray(detail)) {
+      detail = detail.map((item: any) => item?.msg || JSON.stringify(item)).join("; ");
+    }
+    const text = typeof detail === "string" && detail.trim() && detail.length <= 400 ? detail : null;
+    throw new ApiError(text || `Request failed (HTTP ${response.status})`, response.status);
   }
   return data as T;
 }
@@ -49,7 +71,7 @@ export function uploadArchive(
 ): Promise<any> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/imports/upload");
+    xhr.open("POST", apiUrl("/api/imports/upload"));
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
     };

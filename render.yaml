@@ -25,3 +25,7 @@ services:
         sync: false
       - key: BPI_AUTH_PASS
         sync: false
+      # Allow the GitHub Pages frontend to call this API when wired via
+      # the repository variable BPI_API_BASE (VITE_API_BASE at build time).
+      - key: BPI_CORS_ORIGINS
+        value: '["https://deskamarx.github.io"]'

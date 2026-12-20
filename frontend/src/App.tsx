@@ -1,7 +1,10 @@
 import React from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
+import { Download, Github, RefreshCw, Server, ShieldCheck, Smartphone, WifiOff } from "lucide-react";
 import Layout from "./components/Layout";
-import { Button, EmptyState } from "./components/ui";
+import { Button, EmptyState, Spinner } from "./components/ui";
+import { API_BASE } from "./lib/api";
+import { useApiGet } from "./lib/hooks";
 import DashboardPage from "./pages/DashboardPage";
 import EvidencePage from "./pages/EvidencePage";
 import EvidenceDetailPage from "./pages/EvidenceDetailPage";
@@ -17,6 +20,83 @@ import SettingsPage from "./pages/SettingsPage";
 import BackupsPage from "./pages/BackupsPage";
 import HelpPage from "./pages/HelpPage";
 
+const REPO_URL = "https://github.com/deskamarx/business-proof-intelligence-app";
+const APK_URL = `${REPO_URL}/releases/latest/download/BPI-android-release.apk`;
+// Vite injects BASE_URL for project-site deploys such as GitHub Pages.
+const ROUTER_BASENAME = import.meta.env.BASE_URL.replace(/\/$/, "") || "/";
+
+function Aurora() {
+  return (
+    <div className="aurora" aria-hidden="true">
+      <span className="a1" />
+      <span className="a2" />
+      <span className="a3" />
+      <span className="a4" />
+    </div>
+  );
+}
+
+function BackendOffline({ detail, onRetry }: { detail: string | null; onRetry: () => void }) {
+  const reason = detail || "No backend answered at /api/health.";
+  return (
+    <div className="offline-shell">
+      <Aurora />
+      <main className="offline-card">
+        <div className="offline-brand">
+          <span className="brand-mark large">BPI</span>
+          <div>
+            <strong>Business Proof Intelligence</strong>
+            <span>Local-first evidence system</span>
+          </div>
+        </div>
+
+        <span className="eyebrow">Static web preview</span>
+        <h1>This page is the interface,<br /><em>not the local engine.</em></h1>
+        <p className="offline-lead">
+          GitHub Pages hosts the React frontend only. BPI normally runs its FastAPI backend,
+          SQLite vault and OCR engine on your own machine, so this URL has no API.
+          <span className="offline-detail">{reason}</span>
+        </p>
+
+        <div className="offline-actions">
+          <a className="btn btn-primary btn-md" href={APK_URL}>
+            <Download size={15} /> Download Android APK
+          </a>
+          <a className="btn btn-md" href={REPO_URL} target="_blank" rel="noreferrer">
+            <Github size={15} /> Source &amp; deploy guide
+          </a>
+          <Button icon={<RefreshCw size={15} />} onClick={onRetry}>Retry connection</Button>
+        </div>
+
+        <div className="offline-grid">
+          <div>
+            <Smartphone size={18} />
+            <h3>Offline Android app</h3>
+            <p>Signed APK with embedded Python, SQLite and Tesseract OCR for English, Bengali and Simplified Chinese.</p>
+          </div>
+          <div>
+            <Server size={18} />
+            <h3>Run the web app</h3>
+            <p>Start the FastAPI backend locally, or deploy the included Docker, Render and Modal recipes.</p>
+          </div>
+          <div>
+            <ShieldCheck size={18} />
+            <h3>Local by design</h3>
+            <p>No remote AI calls unless you explicitly enable cloud AI and consent for an image.</p>
+          </div>
+        </div>
+
+        <p className="offline-note">
+          <WifiOff size={13} />
+          Running the backend on this computer? Start it on <code>127.0.0.1:8722</code> and retry.
+          To target a deployed API, build with <code>VITE_API_BASE=https://your-api</code>
+          {API_BASE ? <> (current: <code>{API_BASE}</code>)</> : null}.
+        </p>
+      </main>
+    </div>
+  );
+}
+
 function NotFound() {
   return (
     <div className="not-found">
@@ -29,9 +109,24 @@ function NotFound() {
   );
 }
 
-export default function App() {
+function BackendGate() {
+  const health = useApiGet<any>("/api/health");
+
+  if (health.loading && !health.data) {
+    return (
+      <div className="offline-shell">
+        <Aurora />
+        <div className="offline-loading"><Spinner label="Connecting to local engine…" /></div>
+      </div>
+    );
+  }
+
+  if (health.error || health.data?.status !== "ok") {
+    return <BackendOffline detail={health.error} onRetry={health.reload} />;
+  }
+
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={ROUTER_BASENAME}>
       <Layout>
         <Routes>
           <Route path="/" element={<DashboardPage />} />
@@ -62,4 +157,8 @@ export default function App() {
       </Layout>
     </BrowserRouter>
   );
+}
+
+export default function App() {
+  return <BackendGate />;
 }

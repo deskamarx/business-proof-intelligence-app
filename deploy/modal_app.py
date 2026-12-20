@@ -93,12 +93,13 @@ app = modal.App(APP_NAME, image=image)
 
 # Optional Basic-auth secret, created inline from the deployer's environment so
 # there is no extra `modal secret create` step.
-_auth = {
-    key: os.environ[key]
-    for key in ("BPI_AUTH_USER", "BPI_AUTH_PASS")
-    if os.environ.get(key)
-}
-_secrets = [modal.Secret.from_dict(_auth)] if len(_auth) == 2 else []
+_optional_env: dict[str, str] = {}
+if os.environ.get("BPI_AUTH_USER") and os.environ.get("BPI_AUTH_PASS"):
+    _optional_env["BPI_AUTH_USER"] = os.environ["BPI_AUTH_USER"]
+    _optional_env["BPI_AUTH_PASS"] = os.environ["BPI_AUTH_PASS"]
+if os.environ.get("BPI_CORS_ORIGINS"):
+    _optional_env["BPI_CORS_ORIGINS"] = os.environ["BPI_CORS_ORIGINS"]
+_secrets = [modal.Secret.from_dict(_optional_env)] if _optional_env else []
 
 # 1 warm container keeps the in-process OCR worker alive and avoids cold starts.
 # It costs roughly $7/month at 0.125 CPU / 512 MiB, inside the $30 free credit.

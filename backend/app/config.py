@@ -59,7 +59,7 @@ class Settings(BaseSettings):
 
     # ------------------------------------------------------------------ app
     app_name: str = "Business Proof Intelligence"
-    version: str = "1.0.0"
+    version: str = "1.0.1"
     host: str = "127.0.0.1"
     port: int = 8722
     debug: bool = False

@@ -1,0 +1,8 @@
+{
+  "versionCode": 2,
+  "versionName": "1.0.1",
+  "apkUrl": "https://github.com/deskamarx/business-proof-intelligence-app/releases/latest/download/BPI-android-release.apk",
+  "sha256": "e201eb50f2d3de573c4d1c8d69ef84f7c540e077e6de2ef2f391df0b8fdb1fdf",
+  "notes": "Fixed GitHub Pages routing and offline fallback, made Android build paths portable, and improved startup/update error handling.",
+  "mandatory": false
+}

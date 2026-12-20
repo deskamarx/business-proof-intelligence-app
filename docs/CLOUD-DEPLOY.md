@@ -31,6 +31,22 @@ Every subsequent `git push` to `main` redeploys automatically.
 | `BPI_AUTO_START_WORKER` | `0` | Worker starts on demand from **Processing Centre → Start / resume**, which keeps the free instance within its memory budget |
 | `BPI_IMAGE_WORKERS` / `BPI_OCR_WORKERS` | `1` | Concurrency |
 | `BPI_AUTH_USER` / `BPI_AUTH_PASS` | unset | When both are set, every request requires HTTP Basic credentials; the browser shows the native login prompt, no frontend changes needed |
+| `BPI_CORS_ORIGINS` | `["http://localhost:5173","http://127.0.0.1:5173"]` | JSON list of allowed browser origins. `render.yaml` adds `https://deskamarx.github.io` so the Pages frontend can call the API |
+
+## Connect the GitHub Pages frontend
+
+The Pages site is a static build with no backend. To use it against this
+deployment:
+
+1. Add a GitHub Actions **repository variable** named `BPI_API_BASE` containing
+   the service URL, for example `https://bpi-xxxx.onrender.com`.
+2. Re-run **Deploy web frontend to GitHub Pages**; the workflow passes the
+   variable to Vite as `VITE_API_BASE`.
+3. Keep `https://deskamarx.github.io` in `BPI_CORS_ORIGINS` so the browser
+   accepts cross-origin API responses.
+
+Without `BPI_API_BASE`, the Pages build intentionally shows a static-preview
+screen with the Android APK link instead of failing API requests.
 
 ## Behaviour of the free instance
 
